@@ -1,183 +1,165 @@
-# Auditoría de datos — EduTrack (tabla `enrollments`, Q3)
+# Auditoría de datos — EduTrack v2 (esquema normalizado)
 
 **Para:** Responsable de Operaciones, EduTrack
-**Base de datos:** Supabase (importada desde `edutrack.sql`)
-**Consultas:** ver [`queries.sql`](queries.sql). Cada sección recoge el resultado real que devolvió la consulta.
+**Base de datos:** Supabase (importada desde `edutrack_v2.sql`): 8 estudiantes, 7 cursos, 16 inscripciones
+**Consultas:** [`queries.sql`](queries.sql) · **Diagrama E/R:** [`diagram.png`](diagram.png)
 
 ## Resumen ejecutivo
 
-- **Estado inicial:** 17 inscripciones. **Estado final:** 16, tras añadir 1 inscripción que faltaba y eliminar 2 de cuentas de prueba.
-- **Correcciones aplicadas:**
-  - **Añadida** la inscripción que faltaba: Lucia Fernandes en *Advanced Python* (id 18).
-  - **2 inscripciones sin instructor** (ambas en *UI/UX Fundamentals*) quedan marcadas como `Pending assignment`.
-  - **Eliminadas 2 inscripciones de prueba** (`@test.com`): James Miller y Alex Chen.
-- **Posibles abandonos:** 4 inscripciones con menos del 10 % de progreso. Afectan a 3 estudiantes: Lucia Fernandes en 2 cursos, Yuki Nakamura y Pierre Dubois.
-- **Ingresos cobrados:** **819,84 €** en total. *Programming* aporta la mitad (409,93 €).
-- **Peor rendimiento:** *Design*, con un completado medio del **16,25 %** y ningún aprobado en 4 inscripciones. *UI/UX Fundamentals* tiene un **0 %** de completado medio, y es también el curso que no tiene instructor asignado.
+- **Estudiante sin cursos:** Giulia Romano se registró el 2024-05-07 y nunca se inscribió en ningún curso.
+- **Curso sin inscripciones:** *Email Campaigns* (Marketing, 19,99 €/mes) es el candidato a archivar.
+- **Rendimiento por instructor:**
+  - Marta López tiene el mejor completado medio (66,14 %) y llega a más estudiantes (6).
+  - Los cursos sin instructor asignado (*Pending assignment*) tienen un 0 % de completado.
+- **Aprobados:** solo 4 de los 8 estudiantes han aprobado algún curso, con 6 aprobados en total. Lucia Fernandes, Yuki Nakamura, Pierre Dubois y Giulia Romano no han aprobado ninguno.
+- **Ingresos a precio actual:** 819,84 € en total. *Programming* genera la mitad (409,93 €).
+- **Integridad:** **0 registros huérfanos.** Las claves foráneas del nuevo esquema impiden inscripciones ligadas a estudiantes o cursos inexistentes.
 
 ---
 
-## Lectura y filtrado
+## Diagrama Entidad-Relación
 
-## Q1 — Inscripciones en 'Intro to Python'
+![Diagrama E/R](diagram.png)
 
-Resultado: **5 inscripciones** (antes de las correcciones).
-
-| Estudiante | Email | Completado |
+| Relación | Tipo | Claves |
 |---|---|---|
-| Klaus Weber | klaus.weber@student.edutrack.com | 92 % |
-| Marco Rossi | marco.rossi@student.edutrack.com | 88 % |
-| Emily Watson | emily.watson@student.edutrack.com | 85 % |
-| Priya Sharma | priya.sharma@student.edutrack.com | 55 % |
-| James Miller | james.miller@test.com | 30 % |
+| students → enrollments | **1 : N**. Un estudiante tiene 0..N inscripciones | `enrollments.student_id` → `students.id` |
+| courses → enrollments | **1 : N**. Un curso tiene 0..N inscripciones | `enrollments.course_id` → `courses.id` |
+| students ↔ courses | **N : M**, resuelta por la tabla intermedia `enrollments` | (a través de las dos FK) |
 
-> James Miller es una cuenta de prueba y se elimina en Q8. Tras la limpieza, el curso tiene 4 inscripciones reales.
+Las claves foráneas siguen la convención `<tabla>_id` en singular: `student_id`, `course_id`.
 
-## Q2 — Posibles abandonos (completado < 10 %)
+---
 
-Resultado: **4 inscripciones**.
+## INNER JOIN
 
-| id | Estudiante | Curso | Completado |
-|---|---|---|---|
-| 10 | Yuki Nakamura | UI/UX Fundamentals | 0 % |
-| 11 | Pierre Dubois | UI/UX Fundamentals | 0 % |
-| 6 | Lucia Fernandes | Digital Marketing 101 | 3 % |
-| 5 | Lucia Fernandes | Web Design Basics | 5 % |
+## Q1 — Todas las inscripciones (estudiante, curso, % completado)
 
-> Lucia Fernandes aparece dos veces: es la estudiante con mayor riesgo de abandono. Los dos casos al 0 % son del curso sin instructor asignado (ver Q3).
-
-## Q3 — Inscripciones sin instructor (NULL)
-
-Resultado: **2 inscripciones**, ambas del curso *UI/UX Fundamentals* (Design).
-
-| id | Estudiante | Curso | Instructor |
-|---|---|---|---|
-| 10 | Yuki Nakamura | UI/UX Fundamentals | NULL |
-| 11 | Pierre Dubois | UI/UX Fundamentals | NULL |
-
-## Q4 — Top 5 con mayor completado que aún no aprueban
-
-Resultado: **5 inscripciones** (antes de las correcciones).
+Resultado: **16 inscripciones**.
 
 | Estudiante | Curso | Completado |
 |---|---|---|
+| Emily Watson | Advanced Python | 40 % |
+| Emily Watson | Intro to Python | 85 % |
 | Emily Watson | Web Design Basics | 60 % |
+| Klaus Weber | Data Analysis with SQL | 78 % |
+| Klaus Weber | Intro to Python | 92 % |
+| Lucia Fernandes | Advanced Python | 0 % |
+| Lucia Fernandes | Digital Marketing 101 | 3 % |
+| Lucia Fernandes | Web Design Basics | 5 % |
+| Marco Rossi | Advanced Python | 95 % |
+| Marco Rossi | Intro to Python | 88 % |
+| Pierre Dubois | Data Analysis with SQL | 20 % |
+| Pierre Dubois | UI/UX Fundamentals | 0 % |
+| Priya Sharma | Digital Marketing 101 | 70 % |
 | Priya Sharma | Intro to Python | 55 % |
 | Yuki Nakamura | Data Analysis with SQL | 45 % |
-| Emily Watson | Advanced Python | 40 % |
-| James Miller *(cuenta de prueba)* | Intro to Python | 30 % |
+| Yuki Nakamura | UI/UX Fundamentals | 0 % |
 
-> Son los estudiantes más cerca de aprobar y los mejores candidatos para un empujón de seguimiento. James Miller se elimina en Q8; sin él, el quinto puesto pasa a Pierre Dubois (*Data Analysis with SQL*, 20 %).
+> Giulia Romano no aparece porque no tiene inscripciones: el INNER JOIN solo devuelve filas con coincidencia en ambas tablas (ver Q4).
 
-## Q5 — Inscripciones desde el 2024-07-01 (más recientes primero)
+## Q2 — Estudiantes que han aprobado al menos un curso
 
-Resultado: **9 inscripciones**.
+Resultado: **6 aprobados de 4 estudiantes**.
 
-| id | Estudiante | Curso | Fecha |
-|---|---|---|---|
-| 17 | Emily Watson | Advanced Python | 2025-03-05 |
-| 16 | Pierre Dubois | Data Analysis with SQL | 2025-02-20 |
-| 15 | Priya Sharma | Intro to Python | 2025-01-10 |
-| 12 | Priya Sharma | Digital Marketing 101 | 2024-12-01 |
-| 11 | Pierre Dubois | UI/UX Fundamentals | 2024-11-05 |
-| 10 | Yuki Nakamura | UI/UX Fundamentals | 2024-10-11 |
-| 9 | Yuki Nakamura | Data Analysis with SQL | 2024-09-03 |
-| 8 | Marco Rossi | Intro to Python | 2024-08-09 |
-| 6 | Lucia Fernandes | Digital Marketing 101 | 2024-07-01 |
+| Estudiante | Email | Curso aprobado |
+|---|---|---|
+| Emily Watson | emily.watson@student.edutrack.com | Intro to Python |
+| Klaus Weber | klaus.weber@student.edutrack.com | Data Analysis with SQL |
+| Klaus Weber | klaus.weber@student.edutrack.com | Intro to Python |
+| Marco Rossi | marco.rossi@student.edutrack.com | Advanced Python |
+| Marco Rossi | marco.rossi@student.edutrack.com | Intro to Python |
+| Priya Sharma | priya.sharma@student.edutrack.com | Digital Marketing 101 |
 
-> La fecha límite es inclusiva (`>=`), así que la inscripción del mismo 2024-07-01 (id 6) está incluida.
-
----
-
-## Corrección de datos
-
-## Q6 — Inscripción faltante añadida
-
-Resultado: **1 fila insertada** (antes se comprobó que el id 18 estaba libre).
-
-| id | Estudiante | Email | Curso | Categoría | Fecha | Completado | Aprobado | Pago | Instructor |
-|---|---|---|---|---|---|---|---|---|---|
-| 18 | Lucia Fernandes | lucia.fernandes@student.edutrack.com | Advanced Python | Programming | 2025-04-01 | 0 % | No | 69,99 € | Carlos Vega |
-
-## Q7 — Instructor NULL → 'Pending assignment'
-
-Resultado: **2 filas actualizadas**. Antes del `UPDATE`, un `SELECT` con el mismo `WHERE` confirmó que eran exactamente estas dos.
-
-| id | Estudiante | Curso | Instructor (nuevo) |
-|---|---|---|---|
-| 10 | Yuki Nakamura | UI/UX Fundamentals | Pending assignment |
-| 11 | Pierre Dubois | UI/UX Fundamentals | Pending assignment |
-
-## Q8 — Eliminación de cuentas de prueba (@test.com)
-
-Resultado: **2 filas eliminadas**. Un `SELECT` previo con `WHERE student_email LIKE '%@test.com'` confirmó que eran solo estas dos y que ninguna otra cuenta coincidía.
-
-| id | Estudiante | Email | Curso |
-|---|---|---|---|
-| 13 | James Miller | james.miller@test.com | Intro to Python |
-| 14 | Alex Chen | alex.chen@test.com | Web Design Basics |
-
-Tras Q6–Q8 la tabla tiene **16 inscripciones** (17 + 1 − 2).
-
----
-
-## Agregación (después de las correcciones)
-
-## Q9 — Inscripciones por categoría
+## Q3 — Completado medio por instructor (mayor a menor)
 
 Resultado:
 
-- Programming: 7
-- Design: 4
-- Data: 3
-- Marketing: 2
+| Instructor | Completado medio | Inscripciones |
+|---|---|---|
+| Marta López | 66,14 % | 7 |
+| Carlos Vega | 40,00 % | 5 |
+| Lucia Prades | 36,50 % | 2 |
+| Pending assignment | 0,00 % | 2 |
 
-**Total: 16**
+> *Pending assignment* no es un instructor real: corresponde a *UI/UX Fundamentals*, que sigue sin instructor asignado y donde nadie ha avanzado.
 
-## Q10 — Promedio de completado por curso (menor a mayor)
+---
 
-Resultado:
+## LEFT JOIN (datos faltantes)
 
-| Curso | Completado medio |
-|---|---|
-| UI/UX Fundamentals | 0,00 % |
-| Web Design Basics | 32,50 % |
-| Digital Marketing 101 | 36,50 % |
-| Advanced Python | 45,00 % |
-| Data Analysis with SQL | 47,67 % |
-| Intro to Python | 80,00 % |
+## Q4 — Estudiantes sin ninguna inscripción
 
-> *Email Campaigns* no aparece porque no tiene inscripciones. *Advanced Python* baja al 45 % en parte porque incluye la inscripción recién añadida (id 18), que empieza en 0 %.
+Resultado: **1 estudiante**.
 
-## Q11 — Cursos con más de 3 inscripciones
+| id | Nombre | Email | Registro |
+|---|---|---|---|
+| 8 | Giulia Romano | giulia.romano@student.edutrack.com | 2024-05-07 |
+
+## Q5 — Cursos sin ninguna inscripción
 
 Resultado: **1 curso**.
 
-- Intro to Python: 4 inscripciones
+| id | Curso | Categoría | Instructor | Precio mensual |
+|---|---|---|---|---|
+| 7 | Email Campaigns | Marketing | Lucia Prades | 19,99 € |
 
-## Q12 — Ingresos totales por categoría (mayor a menor)
-
-Resultado:
-
-- Programming: 409,93 €
-- Data: 179,97 €
-- Design: 169,96 €
-- Marketing: 59,98 €
-
-**Total: 819,84 €**
+> Es el candidato a archivar que mencionaba operaciones.
 
 ---
 
-## Conclusiones: categorías con peor rendimiento
+## Agregación entre tablas
 
-| Categoría | Inscripciones | Completado medio | Aprobados | Ingresos |
-|---|---|---|---|---|
-| Design | 4 | **16,25 %** | 0 de 4 | 169,96 € |
-| Marketing | 2 | 36,50 % | 1 de 2 | 59,98 € |
-| Data | 3 | 47,67 % | 1 de 3 | 179,97 € |
-| Programming | 7 | 65,00 % | 4 de 7 | 409,93 € |
+## Q6 — Estudiantes inscritos en más de un curso (HAVING)
 
-1. **Design es la categoría con peor rendimiento.** Tiene el completado medio más bajo y ningún aprobado. La arrastra *UI/UX Fundamentals* (0 %), que además no tiene instructor asignado. **Recomendación:** asignar un instructor a ese curso es la acción con más impacto inmediato.
-2. **Marketing es la categoría que menos ingresa** (59,98 €), y la mitad de sus inscripciones es un posible abandono (Lucia Fernandes, 3 %).
-3. **Programming concentra la mitad de los ingresos** y tiene el mejor rendimiento, gracias a *Intro to Python* (80 %, el único curso con más de 3 inscripciones).
-4. **Seguimiento recomendado:** contactar a los 3 estudiantes en riesgo de abandono (Q2) y a los que están cerca de aprobar (Q4).
+Resultado: **7 estudiantes**.
+
+- Emily Watson: 3 cursos
+- Lucia Fernandes: 3 cursos
+- Klaus Weber: 2 cursos
+- Marco Rossi: 2 cursos
+- Pierre Dubois: 2 cursos
+- Priya Sharma: 2 cursos
+- Yuki Nakamura: 2 cursos
+
+> Todos los estudiantes con alguna inscripción tienen más de un curso. La única que no aparece es Giulia Romano, que no tiene ninguno.
+
+## Q7 — Ingresos totales por categoría (precio actual `courses.monthly_fee`)
+
+Resultado:
+
+- Programming: 409,93 € (7 inscripciones)
+- Data: 179,97 € (3)
+- Design: 169,96 € (4)
+- Marketing: 59,98 € (2)
+
+**Total: 819,84 €.** La categoría que más ingresa es **Programming**.
+
+> En los datos actuales, el precio del curso coincide con lo que pagó cada inscripción (`monthly_fee_paid`), así que los totales son iguales a los del pago histórico. Si cambia un precio, esta consulta reflejará el ingreso al precio nuevo.
+
+## Q8 — Estudiantes inscritos por instructor
+
+Resultado:
+
+| Instructor | Estudiantes distintos | Inscripciones |
+|---|---|---|
+| Marta López | 6 | 7 |
+| Carlos Vega | 3 | 5 |
+| Lucia Prades | 2 | 2 |
+| Pending assignment | 2 | 2 |
+
+> Se cuentan estudiantes **distintos**. Klaus Weber está en dos cursos de Marta López, Emily Watson está en dos de Carlos Vega y Lucia Fernandes también; cada uno cuenta una sola vez por instructor. No hay fecha de baja en el esquema, así que todas las inscripciones se consideran actuales.
+
+---
+
+## Integridad de datos
+
+## Q9 — Inscripciones con `student_id` huérfano
+
+Resultado: **0 filas**. Todas las inscripciones apuntan a un estudiante existente.
+
+## Q10 — Inscripciones con `course_id` huérfano
+
+Resultado: **0 filas**. Todas las inscripciones apuntan a un curso existente.
+
+> Es lo esperado. En el esquema v2, `student_id` y `course_id` están declarados como `REFERENCES`, así que la base de datos rechaza cualquier inscripción ligada a un estudiante o curso inexistente.
